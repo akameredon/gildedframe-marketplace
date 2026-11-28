@@ -1,20 +1,111 @@
 'use client';
-import { useMemo, useState } from 'react';
+
+import { useEffect, useMemo, useState } from 'react';
+import { createClient } from '@supabase/supabase-js';
 import { ArrowRight, ChevronRight, Gem, LockKeyhole, Menu, Search, ShieldCheck, ShoppingCart, Sparkles, X, Zap } from 'lucide-react';
-const items = [
- {id:1,title:'Luxury Fashion Portrait',category:'Fashion',sub:'Realistic • Studio Quality',price:500,image:'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=900&q=85',tag:'Fashion'},
- {id:2,title:'Elegant Yoruba Style',category:'Traditional',sub:'Cultural • High Detail',price:500,image:'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=900&q=85',tag:'Traditional'},
- {id:3,title:'Professional Business',category:'Business',sub:'Corporate • Realistic',price:500,image:'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=900&q=85',tag:'Business'},
- {id:4,title:'Luxury Handbag',category:'Product',sub:'Product • Studio Shot',price:500,image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=900&q=85',tag:'Product'},
- {id:5,title:'Modern Living Room',category:'Lifestyle',sub:'Interior • Elegant',price:500,image:'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=900&q=85',tag:'Lifestyle'},
- {id:6,title:'Natural Beauty',category:'Portrait',sub:'Portrait • High Quality',price:500,image:'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=900&q=85',tag:'Portrait'},
-];
-const categories=['All','Portrait','Fashion','Traditional','Lifestyle','Product','Business','Creative'];
-export default function Home(){ const [category,setCategory]=useState('All'); const [query,setQuery]=useState(''); const [selected,setSelected]=useState<number|null>(null); const [mobile,setMobile]=useState(false); const filtered=useMemo(()=>items.filter(x=>(category==='All'||x.category===category)&&x.title.toLowerCase().includes(query.toLowerCase())),[category,query]); const active=items.find(x=>x.id===selected); return <main>
- <header className="topbar"><a className="brand" href="#home"><span className="brandmark">✦</span><span><b>GildedFrame <i>AI</i></b><small>Create. Inspire. Generate.</small></span></a><button className="mobileToggle" onClick={()=>setMobile(!mobile)} aria-label="Toggle navigation">{mobile?<X/>:<Menu/>}</button><nav className={mobile?'nav open':'nav'}><a className="active" href="#home">Home</a><a href="#gallery">Gallery</a><a href="#categories">Categories</a><a href="#about">About</a><a href="#faqs">FAQs</a></nav><a className="cartBtn" href="#gallery"><ShoppingCart size={16}/> Get Prompts <ArrowRight size={16}/></a></header>
- <section className="hero" id="home"><div className="heroContent"><span className="eyebrow"><Sparkles size={14}/> PREMIUM AI PROMPT GALLERY</span><h1>Stunning AI Images<br/>with <em>Perfect</em> Prompts</h1><p>Browse our collection of expertly crafted AI prompts<br className="desktop"/> and generate breathtaking, realistic images in seconds.</p><div className="benefits"><span><Zap/> Copy & Use<br/>Instantly</span><span><Gem/> Professional<br/>Quality</span><span><ShieldCheck/> Works with<br/>Major AI Tools</span></div><div className="heroActions"><a className="primaryBtn" href="#gallery">Explore Gallery <ChevronRight/></a><a className="demoLink" href="#about"><span>▶</span> Watch Demo</a></div></div><div className="heroVisual"><div className="heroImage"/><div className="heroGlow"/></div></section>
- <section className="gallery" id="gallery"><div className="sectionTitle"><span/><div><h2>Our <em>Prompt</em> Gallery</h2><p>Click on any image to learn more and unlock the full prompt</p></div><span/></div><div className="galleryTools"><div className="filters" id="categories">{categories.map(c=><button key={c} onClick={()=>setCategory(c)} className={category===c?'chosen':''}>{c}</button>)}</div><label className="search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search images..."/></label></div><div className="grid">{filtered.map(item=><article className="imageCard" key={item.id} onClick={()=>setSelected(item.id)}><img src={item.image} alt={item.title}/><span className="tag">{item.tag}</span><div className="locked"><LockKeyhole size={14}/> Prompt Locked</div><div className="cardInfo"><div><h3>{item.title}</h3><p>{item.sub}</p></div><button onClick={e=>{e.stopPropagation();setSelected(item.id)}}>Unlock<br/>₦500 <ArrowRight size={14}/></button></div></article>)}</div>{filtered.length===0&&<p className="empty">No matching prompts. Try another search.</p>}</section>
- <section className="trust"><div><ShieldCheck/><b>Secure Payments</b><small>Protected checkout</small></div><div><Zap/><b>Instant Access</b><small>After payment</small></div><div><span className="headset">◉</span><b>Dedicated Support</b><small>Always here</small></div><div><Gem/><b>Premium Quality</b><small>Made for creators</small></div><h2>Turn Your Ideas<br/>into <em>Stunning Visuals</em></h2></section>
- <footer id="about"><a className="brand" href="#home"><span className="brandmark">✦</span><span><b>GildedFrame <i>AI</i></b><small>Create. Inspire. Generate.</small></span></a><p>Premium prompts for extraordinary image generation.</p><span>© 2026 GildedFrame AI</span></footer>
- {active&&<div className="modalBackdrop" onClick={()=>setSelected(null)}><div className="modal" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setSelected(null)}><X/></button><img src={active.image} alt={active.title}/><div className="modalText"><span className="eyebrow">{active.category.toUpperCase()} PROMPT</span><h2>{active.title}</h2><p>{active.sub}. Unlock the complete prompt with detailed instructions to recreate this visual style in your preferred AI image generator.</p><div className="lockedNote"><LockKeyhole size={16}/> Full prompt stays locked until payment is verified.</div><button className="primaryBtn" onClick={()=>alert('Checkout will be enabled after the new payment configuration is connected.')}>Unlock Prompt · ₦500 <ArrowRight/></button></div></div></div>}
- </main> }
+
+type Prompt = {
+  id: string; title: string; slug: string; description: string | null;
+  preview_image_url: string | null; category_id: string | null; price_kobo: number;
+  categories?: { name: string } | null;
+};
+type Category = { id: string; name: string; sort_order: number };
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+
+export default function Home() {
+  const [category, setCategory] = useState('All');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const [items, setItems] = useState<Prompt[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    async function loadCatalog() {
+      if (!supabase) {
+        setLoadError('The catalogue connection is not configured yet.');
+        setLoading(false);
+        return;
+      }
+      const [promptResult, categoryResult] = await Promise.all([
+        supabase.from('prompts')
+          .select('id,title,slug,description,preview_image_url,category_id,price_kobo,categories(name)')
+          .eq('status', 'published').order('created_at', { ascending: false }),
+        supabase.from('categories').select('id,name,sort_order')
+          .eq('is_active', true).order('sort_order', { ascending: true })
+      ]);
+      if (!alive) return;
+      if (promptResult.error || categoryResult.error) {
+        setLoadError('We could not load the gallery. Please try again shortly.');
+      } else {
+        setItems((promptResult.data ?? []) as Prompt[]);
+        setCategories((categoryResult.data ?? []) as Category[]);
+      }
+      setLoading(false);
+    }
+    loadCatalog();
+    return () => { alive = false; };
+  }, []);
+
+  const categoryNames = ['All', ...categories.map(c => c.name)];
+  const filtered = useMemo(() => items.filter(item => {
+    const matchesCategory = category === 'All' || item.categories?.name === category;
+    const matchesSearch = item.title.toLowerCase().includes(query.toLowerCase()) ||
+      (item.description ?? '').toLowerCase().includes(query.toLowerCase());
+    return matchesCategory && matchesSearch;
+  }), [items, category, query]);
+  const active = items.find(item => item.id === selected);
+
+  return <main>
+    <header className="topbar">
+      <a className="brand" href="#home"><span className="brandmark">✦</span><span><b>GildedFrame <i>AI</i></b><small>Create. Inspire. Generate.</small></span></a>
+      <button className="mobileToggle" onClick={() => setMobile(!mobile)} aria-label="Toggle navigation">{mobile ? <X/> : <Menu/>}</button>
+      <nav className={mobile ? 'nav open' : 'nav'}><a className="active" href="#home">Home</a><a href="#gallery">Gallery</a><a href="#categories">Categories</a><a href="#about">About</a><a href="#faqs">FAQs</a></nav>
+      <a className="cartBtn" href="#gallery"><ShoppingCart size={16}/> Browse Prompts <ArrowRight size={16}/></a>
+    </header>
+
+    <section className="hero" id="home">
+      <div className="heroContent">
+        <span className="eyebrow"><Sparkles size={14}/> PREMIUM AI PROMPT GALLERY</span>
+        <h1>Stunning AI Images<br/>with <em>Purposeful</em> Prompts</h1>
+        <p>Explore a curated collection of visual ideas and carefully structured prompts for your favourite AI image tools.</p>
+        <div className="benefits"><span><Zap/> Clear, usable<br/>instructions</span><span><Gem/> Curated<br/>visual concepts</span><span><ShieldCheck/> Prompt content<br/>protected</span></div>
+        <div className="heroActions"><a className="primaryBtn" href="#gallery">Explore Gallery <ChevronRight/></a><a className="demoLink" href="#about"><span>✦</span> Discover GildedFrame</a></div>
+      </div>
+      <div className="heroVisual"><div className="heroImage"/><div className="heroGlow"/></div>
+    </section>
+
+    <section className="gallery" id="gallery">
+      <div className="sectionTitle"><span/><div><h2>Our <em>Prompt</em> Gallery</h2><p>Explore the previews. Full prompt text remains protected.</p></div><span/></div>
+      <div className="galleryTools">
+        <div className="filters" id="categories">{categoryNames.map(name => <button key={name} onClick={() => setCategory(name)} className={category === name ? 'chosen' : ''}>{name}</button>)}</div>
+        <label className="search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search images..."/></label>
+      </div>
+      {loading ? <p className="empty">Loading the latest collection…</p> :
+        loadError ? <p className="empty">{loadError}</p> :
+        filtered.length ? <div className="grid">{filtered.map(item =>
+          <article className="imageCard" key={item.id} onClick={() => setSelected(item.id)} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setSelected(item.id); }}>
+            {item.preview_image_url ? <img src={item.preview_image_url} alt={item.title}/> : <div className="imagePlaceholder"><Gem size={38}/></div>}
+            <span className="tag">{item.categories?.name ?? 'Featured'}</span>
+            <div className="locked"><LockKeyhole size={14}/> Full Prompt Protected</div>
+            <div className="cardInfo"><div><h3>{item.title}</h3><p>{item.description ?? 'Curated AI image prompt'}</p></div><button onClick={event => { event.stopPropagation(); setSelected(item.id); }}>View<br/>Details <ArrowRight size={14}/></button></div>
+          </article>
+        )}</div> : <div className="emptyState"><Gem size={32}/><h3>{query ? 'No matching prompts yet' : 'The collection is being curated'}</h3><p>{query ? 'Try a different search or category.' : 'New image concepts and prompts will appear here as they are published.'}</p></div>}
+    </section>
+
+    <section className="trust"><div><ShieldCheck/><b>Protected Prompt Text</b><small>Not exposed in public catalogue</small></div><div><Zap/><b>Curated Collection</b><small>Quality-led publishing</small></div><div><span className="headset">◉</span><b>Creator Focused</b><small>Built for visual work</small></div><div><Gem/><b>Premium Quality</b><small>Made for creators</small></div><h2>Turn Your Ideas<br/>into <em>Stunning Visuals</em></h2></section>
+    <footer id="about"><a className="brand" href="#home"><span className="brandmark">✦</span><span><b>GildedFrame <i>AI</i></b><small>Create. Inspire. Generate.</small></span></a><p>Premium visual concepts and AI image prompts.</p><span>© 2026 GildedFrame AI</span></footer>
+
+    {active && <div className="modalBackdrop" onClick={() => setSelected(null)}><div className="modal" onClick={event => event.stopPropagation()}>
+      <button className="close" onClick={() => setSelected(null)} aria-label="Close"><X/></button>
+      {active.preview_image_url ? <img src={active.preview_image_url} alt={active.title}/> : <div className="imagePlaceholder"><Gem size={38}/></div>}
+      <div className="modalText"><span className="eyebrow">{(active.categories?.name ?? 'FEATURED').toUpperCase()} PROMPT</span><h2>{active.title}</h2><p>{active.description ?? 'A curated visual concept for AI image generation.'}</p><div className="lockedNote"><LockKeyhole size={16}/> The complete prompt is not included in public preview data.</div><button className="primaryBtn" disabled>Purchases opening soon <ArrowRight/></button></div>
+    </div></div>}
+  </main>;
+}

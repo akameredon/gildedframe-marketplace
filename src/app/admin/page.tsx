@@ -28,7 +28,8 @@ export default function AdminPage() {
   const promptWordCount = promptText.trim() ? promptText.trim().split(/\s+/).filter(Boolean).length : 0;
   const meetsPromptStandard = promptWordCount >= 5200 && !!image;
   const publishedCount = prompts.filter(p => p.status === 'published').length;
-  const previewUrl = image ? URL.createObjectURL(image) : '';
+  const [previewUrl, setPreviewUrl] = useState('');
+  useEffect(() => { if (!image) { setPreviewUrl(''); return; } const url = URL.createObjectURL(image); setPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [image]);
 
   async function refresh() {
     const [c, p] = await Promise.all([

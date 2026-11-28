@@ -25,7 +25,7 @@ export default function AdminPage() {
   const [image, setImage] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [newCategory, setNewCategory] = useState('');
-  const promptWordCount = promptText.trim() ? promptText.trim().split(/\\s+/).filter(Boolean).length : 0;
+  const promptWordCount = promptText.trim() ? promptText.trim().split(/\s+/).filter(Boolean).length : 0;
   const meetsPromptStandard = promptWordCount >= 5200 && !!image;
 
   async function refresh() {

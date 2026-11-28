@@ -7,7 +7,7 @@ import { ArrowRight, ChevronRight, Gem, LockKeyhole, Menu, Search, ShieldCheck, 
 type Prompt = {
   id: string; title: string; slug: string; description: string | null;
   preview_image_url: string | null; category_id: string | null; price_kobo: number;
-  categories?: { name: string } | null;
+  categories?: { name: string }[] | null;
 };
 type Category = { id: string; name: string; sort_order: number };
 
@@ -55,7 +55,7 @@ export default function Home() {
 
   const categoryNames = ['All', ...categories.map(c => c.name)];
   const filtered = useMemo(() => items.filter(item => {
-    const matchesCategory = category === 'All' || item.categories?.name === category;
+    const matchesCategory = category === 'All' || item.categories?.[0]?.name === category;
     const matchesSearch = item.title.toLowerCase().includes(query.toLowerCase()) ||
       (item.description ?? '').toLowerCase().includes(query.toLowerCase());
     return matchesCategory && matchesSearch;
@@ -92,7 +92,7 @@ export default function Home() {
         filtered.length ? <div className="grid">{filtered.map(item =>
           <article className="imageCard" key={item.id} onClick={() => setSelected(item.id)} role="button" tabIndex={0} onKeyDown={event => { if (event.key === 'Enter') setSelected(item.id); }}>
             {item.preview_image_url ? <img src={item.preview_image_url} alt={item.title}/> : <div className="imagePlaceholder"><Gem size={38}/></div>}
-            <span className="tag">{item.categories?.name ?? 'Featured'}</span>
+            <span className="tag">{item.categories?.[0]?.name ?? 'Featured'}</span>
             <div className="locked"><LockKeyhole size={14}/> Full Prompt Protected</div>
             <div className="cardInfo"><div><h3>{item.title}</h3><p>{item.description ?? 'Curated AI image prompt'}</p></div><button onClick={event => { event.stopPropagation(); setSelected(item.id); }}>View<br/>Details <ArrowRight size={14}/></button></div>
           </article>
@@ -105,7 +105,7 @@ export default function Home() {
     {active && <div className="modalBackdrop" onClick={() => setSelected(null)}><div className="modal" onClick={event => event.stopPropagation()}>
       <button className="close" onClick={() => setSelected(null)} aria-label="Close"><X/></button>
       {active.preview_image_url ? <img src={active.preview_image_url} alt={active.title}/> : <div className="imagePlaceholder"><Gem size={38}/></div>}
-      <div className="modalText"><span className="eyebrow">{(active.categories?.name ?? 'FEATURED').toUpperCase()} PROMPT</span><h2>{active.title}</h2><p>{active.description ?? 'A curated visual concept for AI image generation.'}</p><div className="lockedNote"><LockKeyhole size={16}/> The complete prompt is not included in public preview data.</div><button className="primaryBtn" disabled>Purchases opening soon <ArrowRight/></button></div>
+      <div className="modalText"><span className="eyebrow">{(active.categories?.[0]?.name ?? 'FEATURED').toUpperCase()} PROMPT</span><h2>{active.title}</h2><p>{active.description ?? 'A curated visual concept for AI image generation.'}</p><div className="lockedNote"><LockKeyhole size={16}/> The complete prompt is not included in public preview data.</div><button className="primaryBtn" disabled>Purchases opening soon <ArrowRight/></button></div>
     </div></div>}
   </main>;
 }
